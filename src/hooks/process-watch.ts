@@ -18,7 +18,7 @@ interface ProcessWatchUpdateDetails {
   };
 }
 
-const REPEAT_WATCH_TURN_COOLDOWN_MS = 5000;
+const REPEAT_WATCH_TURN_COOLDOWN_MS = 30_000;
 
 export function setupProcessWatchHook(
   pi: ExtensionAPI,
@@ -41,6 +41,14 @@ export function setupProcessWatchHook(
     if (event.type !== "process_watch_matched") return;
 
     const match = event.match;
+
+    // Don't trigger turns for processes that have already exited.
+    // The notifications were queued while the process was alive but
+    // delivering them after exit creates a notification spiral.
+    const proc = manager.get(match.processId);
+    if (proc && (proc.status === "exited" || proc.status === "killed")) {
+      return;
+    }
     const message =
       `Watch matched for '${match.processName}' (${match.processId}) ` +
       `[${match.source}] /${match.watch.pattern}/`;
